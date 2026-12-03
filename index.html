@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DDF Funders Network</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1a1a; --muted: #6b6b6b; --line: #e6e6e6;
+    --panel: #fafafa; --edge: #b5b5b5; --edge-faint: #e3e3e3;
+    --arts: #e6457a; --child: #3b82c4; --env: #f0703a; --med: #a77bd8; --ddf: #222;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--fg); background: var(--bg); }
+  header { padding: 20px 16px 8px; text-align: center; }
+  h1 { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
+  .how { display: inline-block; margin-top: 4px; font-size: 13px; color: var(--muted); }
+  .how:hover { color: var(--fg); }
+  .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: center; padding: 8px 16px 12px; border-bottom: 1px solid var(--line); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 5px 12px 5px 10px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+  .chip .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .chip[aria-pressed="false"] { opacity: .4; }
+  .years { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+  .years input { width: 110px; }
+  main { display: flex; min-height: calc(100vh - 130px); }
+  #graph { flex: 1; position: relative; min-width: 0; }
+  svg { width: 100%; height: 100%; display: block; }
+  aside { width: 320px; border-left: 1px solid var(--line); background: var(--panel); padding: 16px; font-size: 14px; overflow-y: auto; }
+  aside h2 { font-size: 18px; margin: 0 0 6px; }
+  aside .meta { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  aside ul { padding-left: 18px; margin: 6px 0; }
+  .flag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 4px; background: #fff3cd; color: #7a5b00; border: 1px solid #f0dc9c; }
+  .tooltip { position: absolute; pointer-events: none; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.08); max-width: 260px; display: none; }
+  .label { fill: #555; pointer-events: none; paint-order: stroke; stroke: #fff; stroke-width: 3px; }
+  .label.major { font-weight: 600; fill: #222; }
+  .label.selected { font-size: 1.3em; font-weight: 700; fill: #000; }
+  .play { border: 1px solid var(--fg); background: var(--fg); color: #fff; border-radius: 999px; padding: 5px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; min-width: 78px; }
+  .play:hover { opacity: .85; }
+  .play[aria-pressed="true"] { background: #fff; color: var(--fg); }
+  .year-overlay { position: absolute; top: 52px; left: 16px; font: 300 50px/1 Helvetica, Arial, sans-serif; color: #c8c8c8; pointer-events: none; opacity: 0; transition: opacity .3s; }
+  .year-overlay.show { opacity: 1; }
+  .year-overlay small { display: block; font-size: 13px; font-weight: 500; color: #444; margin-top: 6px; line-height: 1.5; text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 3px #fff; }
+  .hint { position: absolute; top: 12px; left: 16px; margin: 0; max-width: calc(100% - 190px); font-size: 13px; color: var(--muted); pointer-events: none; line-height: 1.4; }
+  .node:hover { stroke: var(--ddf); stroke-width: 2.5; }
+  .tip-cta { margin-top: 6px; color: #1a5fb4; text-decoration: underline; text-underline-offset: 2px; font-weight: 600; }
+  .zoom-controls { position: absolute; top: 12px; right: 12px; display: flex; gap: 6px; }
+  .zoom-controls button { min-width: 36px; height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .zoom-controls button:hover { background: #f3f3f3; }
+  #zoomIn, #zoomOut { font-size: 18px; padding: 0; }
+  .node { cursor: pointer; stroke: #fff; stroke-width: 1.5; }
+  aside { position: relative; }
+  aside .close { position: absolute; top: 8px; right: 8px; width: 36px; height: 36px; border: 0; background: none; font-size: 24px; color: var(--muted); cursor: pointer; border-radius: 8px; }
+  aside .close:hover { background: #eee; }
+  aside h2 { padding-right: 36px; }
+  @media (max-width: 760px) {
+    main { flex-direction: column; }
+    /* Leave room above/below so the page can still be scrolled with a finger. */
+    #graph { height: 62vh; }
+    aside { width: auto; border-left: 0; border-top: 1px solid var(--line); }
+    /* On phones, details open as a bottom sheet over the graph instead of below the fold. */
+    aside.open { position: fixed; left: 0; right: 0; bottom: 0; max-height: 45vh; z-index: 10; border-radius: 14px 14px 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,.15); background: #fff; }
+  }
+  /* Finger-sized controls on touch screens */
+  @media (pointer: coarse) {
+    .chip { padding: 10px 14px; font-size: 14px; }
+    .zoom-controls button { min-width: 44px; height: 44px; }
+    aside .close { width: 44px; height: 44px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>DDF Funders Network</h1>
+  <a class="how" href="how-claude-built-this.html">How Claude built this →</a>
+</header>
+
+<div class="controls">
+  <div class="chips" id="chips" role="group" aria-label="DDF program"></div>
+  <div class="years">
+    <button type="button" id="play" class="play" aria-label="Play timeline">▶ Play</button>
+    <span id="yMinLabel"></span>
+    <input type="range" id="yMin" aria-label="Start year">
+    <input type="range" id="yMax" aria-label="End year">
+    <span id="yMaxLabel"></span>
+  </div>
+</div>
+
+<main>
+  <div id="graph">
+    <svg></svg>
+    <div class="year-overlay" id="yearOverlay" aria-live="polite"></div>
+    <p class="hint">Click a dot to see its programs · Hover a line for details · Scroll to zoom</p>
+    <div class="zoom-controls" role="group" aria-label="Zoom">
+      <button type="button" id="reset" title="Fit graph and clear selection">Reset</button>
+      <button type="button" id="zoomIn" aria-label="Zoom in" title="Zoom in">+</button>
+      <button type="button" id="zoomOut" aria-label="Zoom out" title="Zoom out">−</button>
+    </div>
+    <div class="tooltip" id="tip"></div>
+  </div>
+  <aside id="panel">
+    <h2>About this network</h2>
+    <p>Each dot is a funder that has joined the Doris Duke Foundation (DDF) in a multi-funder grant program. Dark lines connect DDF to its partners; line width shows the program's total funding. Light lines connect funders that share a program.</p>
+    <p class="meta">Dot size = total assets. The 11 largest (incl. DDF) are checked against 2025 financial statements or 990-PFs; smaller values are marked "estimate", and funders with no figure use the smallest size.</p>
+    <p class="meta">Data: public sources, compiled with Claude. See <a href="how-claude-built-this.html">How Claude built this</a>.</p>
+  </aside>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="data.js"></script>
+<script>
+const DDF = "Doris Duke Foundation";
+const AREAS = [
+  { key: "Arts", color: "var(--arts)" },
+  { key: "Child Well-being", color: "var(--child)" },
+  { key: "Environment", color: "var(--env)" },
+  { key: "Medical Research", color: "var(--med)" },
+];
+const areaColor = Object.fromEntries(AREAS.map(a => [a.key, a.color]));
+const fmt = n => n == null ? "amount not found" : n >= 1e9 ? `$${(n/1e9).toFixed(1)}B` : n >= 1e6 ? `$${+(n/1e6).toFixed(1)}M` : `$${Math.round(n/1e3)}K`;
+
+const { programs, funders } = DATA;
+const funderInfo = Object.fromEntries(funders.map(f => [f.name, f]));
+const years = programs.map(p => p.year).filter(Boolean);
+const state = { areas: new Set(AREAS.map(a => a.key)), yMin: d3.min(years), yMax: d3.max(years) };
+
+// ---- controls ----
+const chips = d3.select("#chips").selectAll("button").data(AREAS).join("button")
+  .attr("class", "chip").attr("type", "button").attr("aria-pressed", "true")
+  .html(d => `<span class="dot" style="background:${d.color}"></span>${d.key}`)
+  .on("click", (e, d) => {
+    state.areas.has(d.key) ? state.areas.delete(d.key) : state.areas.add(d.key);
+    d3.select(e.currentTarget).attr("aria-pressed", state.areas.has(d.key));
+    update();
+  });
+for (const id of ["yMin", "yMax"]) {
+  const el = document.getElementById(id);
+  el.min = state.yMin; el.max = state.yMax; el.value = state[id];
+  el.addEventListener("input", () => {
+    stopPlay(); // dragging the slider takes over from the animation
+    state[id] = +el.value;
+    if (state.yMin > state.yMax) { state[id === "yMin" ? "yMax" : "yMin"] = +el.value; syncYears(); }
+    syncYears(); update();
+  });
+}
+function syncYears() {
+  yMin.value = state.yMin; yMax.value = state.yMax;
+  yMinLabel.textContent = state.yMin; yMaxLabel.textContent = state.yMax;
+}
+syncYears();
+
+// ---- timeline playback ----
+// Steps only through years in which a program started (skipping empty years),
+// so viewers watch each new program join the network.
+const playYears = [...new Set(years)].sort((a, b) => a - b);
+const playBtn = document.getElementById("play"), overlay = document.getElementById("yearOverlay");
+const STEP_MS = 1400;
+let playTimer = null;
+playBtn.addEventListener("click", () => playTimer ? stopPlay() : startPlay());
+
+function startPlay() {
+  clearSelection();
+  const full = [playYears[0], playYears.at(-1)];
+  state.yMin = full[0];
+  let i = 0;
+  const step = () => {
+    state.yMax = playYears[i];
+    syncYears(); update();
+    const started = programs.filter(p => p.year === playYears[i] && state.areas.has(p.area));
+    overlay.innerHTML = `${playYears[i]}<small>${started.map(p => "+ " + p.name).join("<br>")}</small>`;
+    overlay.classList.add("show");
+    i++;
+    if (i >= playYears.length) { playTimer = setTimeout(() => stopPlay(true), STEP_MS * 1.5); return; }
+    playTimer = setTimeout(step, STEP_MS);
+  };
+  playBtn.textContent = "❚❚ Pause"; playBtn.setAttribute("aria-pressed", "true"); playBtn.setAttribute("aria-label", "Pause timeline");
+  step();
+}
+
+function stopPlay(finished) {
+  if (!playTimer) return;
+  clearTimeout(playTimer); playTimer = null;
+  playBtn.textContent = "▶ Play"; playBtn.setAttribute("aria-pressed", "false"); playBtn.setAttribute("aria-label", "Play timeline");
+  overlay.classList.remove("show");
+  if (finished) needsFit = true;
+}
+
+// ---- graph ----
+const svg = d3.select("svg");
+const zoomLayer = svg.append("g");
+const linkG = zoomLayer.append("g"), nodeG = zoomLayer.append("g"), labelG = zoomLayer.append("g");
+// Touch screens (no hover): different hint text, bigger tap radius, no hover tooltips on dots.
+const TOUCH = matchMedia("(hover: none)").matches;
+if (TOUCH) document.querySelector(".hint").textContent = "Tap a dot to see its programs · Pinch to zoom · Drag to pan";
+
+const zoom = d3.zoom().scaleExtent([0.3, 4]).on("zoom", e => {
+  zoomLayer.attr("transform", e.transform);
+  // Keep labels readable when zoomed out (e.g. on a phone): never smaller than 10px on screen.
+  labelG.style("font-size", `${10 / Math.min(e.transform.k, 1)}px`);
+});
+svg.call(zoom).on("dblclick.zoom", null);
+
+// One click/tap handler for the whole graph: select the nearest dot within a
+// generous radius (24px on touch, 10px with a mouse), so tiny dots are easy to hit.
+svg.on("click", e => {
+  const k = d3.zoomTransform(svg.node()).k;
+  const [x, y] = d3.pointer(e, zoomLayer.node());
+  const n = sim.find(x, y, (TOUCH ? 24 : 10) / k);
+  if (n) { hideTip(); showFunder(n); return; }
+  if (TOUCH && e.target.tagName === "line") { showTip(e, linkTip(e.target.__data__)); return; }
+  hideTip();
+  if (e.target.tagName === "svg") clearSelection();
+});
+const tip = d3.select("#tip");
+
+const maxEndow = d3.max(funders, f => f.endowment || 0);
+const rScale = d3.scaleSqrt().domain([0, maxEndow]).range([5, 26]);
+const radius = name => name === DDF ? 12 : rScale(funderInfo[name]?.endowment || 0);
+const wScale = d3.scaleSqrt().domain([0, d3.max(programs, p => p.amount || 0)]).range([1, 8]);
+
+const positions = new Map();
+const sim = d3.forceSimulation()
+  .force("charge", d3.forceManyBody().strength(-90))
+  .force("collide", d3.forceCollide(d => radius(d.id) + 3))
+  .force("x", d3.forceX().strength(0.04))
+  .force("y", d3.forceY().strength(0.06))
+  .on("tick", ticked);
+
+function buildGraph() {
+  const progs = programs.filter(p => state.areas.has(p.area) && (!p.year || (p.year >= state.yMin && p.year <= state.yMax)));
+  const nodes = new Map(), links = new Map();
+  const addNode = name => {
+    if (!nodes.has(name)) nodes.set(name, { id: name, programs: [], ...(positions.get(name) || {}) });
+    return nodes.get(name);
+  };
+  addNode(DDF);
+  for (const p of progs) {
+    for (const f of p.funders) addNode(f).programs.push(p);
+    const others = p.funders.filter(f => f !== DDF);
+    for (const f of others) {
+      const k = `${DDF}|${f}`;
+      if (!links.has(k)) links.set(k, { source: DDF, target: f, ddf: true, programs: [] });
+      links.get(k).programs.push(p);
+    }
+    for (let i = 0; i < others.length; i++) for (let j = i + 1; j < others.length; j++) {
+      const k = [others[i], others[j]].sort().join("|");
+      if (!links.has(k)) links.set(k, { source: others[i], target: others[j], ddf: false, programs: [] });
+      links.get(k).programs.push(p);
+    }
+  }
+  return { nodes: [...nodes.values()], links: [...links.values()] };
+}
+
+let linkSel, nodeSel, labelSel;
+function update() {
+  const { nodes, links } = buildGraph();
+  const { width, height } = document.getElementById("graph").getBoundingClientRect();
+  svg.attr("viewBox", [-width / 2, -height / 2, width, height]);
+
+  linkSel = linkG.selectAll("line").data(links, d => `${d.source.id || d.source}|${d.target.id || d.target}`).join("line")
+    .attr("stroke", d => d.ddf ? "var(--edge)" : "var(--edge-faint)")
+    .attr("stroke-width", d => d.ddf ? wScale(d3.max(d.programs, p => p.amount || 0)) : 0.7)
+    .on("mousemove", (e, d) => { if (!TOUCH) showTip(e, linkTip(d)); })
+    .on("mouseleave", () => { if (!TOUCH) hideTip(); });
+
+  // New funders grow in from zero so it's clear what just joined.
+  nodeSel = nodeG.selectAll("circle").data(nodes, d => d.id).join(
+      enter => enter.append("circle").attr("r", 0)
+        .call(s => s.transition().duration(600).attr("r", d => radius(d.id))),
+      upd => upd.attr("r", d => radius(d.id)))
+    .attr("class", "node")
+    .attr("fill", d => d.id === DDF ? "var(--ddf)" : areaColor[dominantArea(d)])
+    .on("mouseenter", (e, d) => { if (!TOUCH) d3.select(e.currentTarget).transition().duration(120).attr("r", radius(d.id) * 1.25 + 2); })
+    .on("mousemove", (e, d) => { if (TOUCH) return; hovered = d.id; refreshLabels(); showTip(e, `<b>${d.id}</b><br>${d.programs.length} program${d.programs.length > 1 ? "s" : ""}<div class="tip-cta">Click for details →</div>`); })
+    .on("mouseleave", (e, d) => { if (TOUCH) return; d3.select(e.currentTarget).transition().duration(120).attr("r", radius(d.id)); hovered = null; refreshLabels(); hideTip(); })
+    .call(d3.drag()
+      .on("start", (e, d) => { if (!e.active) sim.alphaTarget(0.2).restart(); d.fx = d.x; d.fy = d.y; })
+      .on("drag", (e, d) => { d.fx = e.x; d.fy = e.y; })
+      .on("end", (e, d) => { if (!e.active) sim.alphaTarget(0); d.fx = null; d.fy = null; }));
+
+  labelSel = labelG.selectAll("text").data(nodes, d => d.id).join("text")
+    .attr("class", "label").attr("text-anchor", "middle")
+    .attr("dy", d => radius(d.id) + 11)
+    .classed("major", d => isMajor(d))
+    .text(d => d.id);
+  refreshLabels();
+
+  sim.nodes(nodes);
+  sim.force("link", d3.forceLink(links).id(d => d.id).distance(d => d.ddf ? 120 : 40).strength(d => d.ddf ? 0.3 : 0.15));
+  if (firstLayout) {
+    // Settle the layout before showing it, so the page opens already framed.
+    sim.stop().alpha(1);
+    for (let i = 0; i < 300; i++) sim.tick();
+    ticked(); fitView(false);
+    firstLayout = false;
+  } else {
+    needsFit = true;
+    sim.alpha(0.8).restart();
+  }
+}
+
+// ---- framing & zoom controls ----
+let firstLayout = true, needsFit = false;
+sim.on("end", () => { if (needsFit) { needsFit = false; fitView(true); } });
+
+function fitView(animate) {
+  const nodes = sim.nodes();
+  if (!nodes.length) return;
+  const { width, height } = document.getElementById("graph").getBoundingClientRect();
+  const pad = 16;
+  let x0 = d3.min(nodes, d => d.x - radius(d.id)), x1 = d3.max(nodes, d => d.x + radius(d.id));
+  let y0 = d3.min(nodes, d => d.y - radius(d.id)), y1 = d3.max(nodes, d => d.y + radius(d.id));
+  // Include visible labels so long names at the edges aren't cut off.
+  labelSel.filter(function () { return this.getAttribute("display") !== "none"; }).each(function () {
+    const b = this.getBBox();
+    x0 = Math.min(x0, b.x); x1 = Math.max(x1, b.x + b.width);
+    y0 = Math.min(y0, b.y); y1 = Math.max(y1, b.y + b.height);
+  });
+  x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  const top = 56; // keep the hint and zoom buttons clear of the dots
+  const k = Math.max(0.3, Math.min(2, width / (x1 - x0), (height - top) / (y1 - y0)));
+  const t = d3.zoomIdentity.translate(-k * (x0 + x1) / 2, top / 2 - k * (y0 + y1) / 2).scale(k);
+  (animate ? svg.transition().duration(600) : svg).call(zoom.transform, t);
+}
+
+document.getElementById("zoomIn").onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1.4);
+document.getElementById("zoomOut").onclick = () => svg.transition().duration(250).call(zoom.scaleBy, 1 / 1.4);
+document.getElementById("reset").onclick = () => { clearSelection(); fitView(true); };
+
+const aboutHTML = document.getElementById("panel").innerHTML;
+function clearSelection() {
+  selected = null; selectedNeighbors = null;
+  nodeSel.attr("opacity", 1); linkSel.attr("opacity", 1);
+  refreshLabels();
+  const panel = document.getElementById("panel");
+  panel.classList.remove("open");
+  panel.innerHTML = aboutHTML;
+}
+
+// Labels: always show DDF and funders in 2+ programs; reveal others on hover.
+// When a dot is selected: show its own name, and its partners' names only if
+// there are few of them (otherwise just the 2+ program partners). Non-partners
+// are hidden so the selection stays readable.
+const FEW_PARTNERS = 12;
+let hovered = null, selected = null, selectedNeighbors = null;
+const isMajor = d => d.id === DDF || d.programs.length >= 2;
+function refreshLabels() {
+  labelSel
+    .attr("display", d => {
+      if (d.id === hovered) return null;
+      if (!selected) return isMajor(d) ? null : "none";
+      if (d.id === selected) return null;
+      if (!selectedNeighbors.has(d.id)) return "none";
+      return isMajor(d) || selectedNeighbors.size <= FEW_PARTNERS + 1 ? null : "none";
+    })
+    .classed("selected", d => d.id === selected);
+}
+
+function dominantArea(d) {
+  return d3.greatest(d3.rollups(d.programs, v => v.length, p => p.area), x => x[1])?.[0];
+}
+
+function ticked() {
+  linkSel.attr("x1", d => d.source.x).attr("y1", d => d.source.y).attr("x2", d => d.target.x).attr("y2", d => d.target.y);
+  nodeSel.attr("cx", d => d.x).attr("cy", d => d.y);
+  labelSel.attr("x", d => d.x).attr("y", d => d.y);
+  for (const n of sim.nodes()) positions.set(n.id, { x: n.x, y: n.y });
+}
+
+function linkTip(d) {
+  const a = d.source.id, b = d.target.id;
+  return `<b>${a} – ${b}</b><br>` + d.programs.map(p => `${p.name} (${p.year || "?"}, ${fmt(p.amount)})`).join("<br>");
+}
+function showTip(e, html) {
+  const box = document.getElementById("graph").getBoundingClientRect();
+  tip.html(html).style("display", "block").style("left", `${e.clientX - box.left + 12}px`).style("top", `${e.clientY - box.top + 12}px`);
+}
+function hideTip() { tip.style("display", "none"); }
+
+// Endowment with its provenance: verified figures show as-of year + source link;
+// unverified ones are clearly marked as estimates.
+function endowmentText(f) {
+  if (f.endowment == null) return "not available";
+  if (f.endowmentStatus === "verified" || f.endowmentStatus === "approximate") {
+    const yr = f.endowmentAsOf ? ` (${f.endowmentAsOf.slice(0, 4)})` : "";
+    return `${f.endowmentStatus === "approximate" ? "≈" : ""}${fmt(f.endowment)}${yr}${f.endowmentSource ? ` <a href="${f.endowmentSource}" target="_blank" rel="noopener">source</a>` : ""}`;
+  }
+  return `~${fmt(f.endowment)} <span class="flag" title="Estimated, not checked against a source">estimate</span>`;
+}
+
+function showFunder(d) {
+  const f = funderInfo[d.id] || {};
+  const neighbors = new Set([d.id]);
+  linkSel.each(l => { if (l.source.id === d.id) neighbors.add(l.target.id); if (l.target.id === d.id) neighbors.add(l.source.id); });
+  nodeSel.attr("opacity", n => neighbors.has(n.id) ? 1 : 0.15);
+  selected = d.id; selectedNeighbors = neighbors; refreshLabels();
+  linkSel.attr("opacity", l => l.source.id === d.id || l.target.id === d.id ? 1 : 0.08);
+  const panel = document.getElementById("panel");
+  panel.classList.add("open");
+  panel.innerHTML = `
+    <button type="button" class="close" aria-label="Close details" onclick="clearSelection()">×</button>
+    <h2>${d.id}</h2>
+    <div class="meta">Endowment: ${endowmentText(f)}${f.url ? ` · <a href="${f.url}" target="_blank" rel="noopener">Website</a>` : ""}</div>
+    <div><b>${d.programs.length}</b> program${d.programs.length > 1 ? "s" : ""} with DDF:</div>
+    <ul>${d.programs.map(p => `<li>${p.name} <span class="meta">(${p.area}, ${p.year || "?"}, ${fmt(p.amount)})</span></li>`).join("")}</ul>`;
+}
+
+update();
+window.addEventListener("resize", update);
+</script>
+</body>
+</html>
