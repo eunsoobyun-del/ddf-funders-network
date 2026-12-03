@@ -57,10 +57,10 @@
 <div class="wrap">
   <a class="back" href="./">‹ Back to the DDF Funders Network</a>
   <h1>How Claude built this network visualization</h1>
-  <p class="lede">Every prompt I typed into Claude Code, in order. Each card shows what changed and why it makes the visualization easier to use. Most of the prompts came from using the page myself (on desktop and at phone size) and describing what felt confusing.</p>
+  <p class="lede">The key prompts that shaped this visualization, in order. Each card shows what changed and why it makes the page easier to use. Most of them came from using the page myself (on desktop and at phone size) and describing what felt confusing.</p>
 
   <div class="stats">
-    <div class="stat"><b id="nTotal">13</b><span>prompts typed</span></div>
+    <div class="stat"><b id="nTotal">10</b><span>key prompts</span></div>
     <div class="stat"><b id="nUx">7</b><span>usability fixes</span></div>
     <div class="stat"><b>11</b><span>endowments checked against sources</span></div>
   </div>
@@ -71,7 +71,6 @@
     <button type="button" data-f="ux" aria-pressed="false">Usability</button>
     <button type="button" data-f="feat" aria-pressed="false">Features</button>
     <button type="button" data-f="data" aria-pressed="false">Data &amp; accuracy</button>
-    <button type="button" data-f="plan" aria-pressed="false">Planning</button>
   </div>
   <ol class="prompts" id="prompts"></ol>
 
@@ -94,14 +93,10 @@
 </div>
 
 <script>
-// One entry per prompt typed, in order. Korean prompts are shown with an English translation.
+// Key prompts, in order.
 const PROMPTS = [
-  { cat: "plan", prompt: "[Pasted the assignment] 이거 해야되는데 도와주라 처음부터 차근차근 알려줘",
-    tr: "I need to do this. Help me and walk me through it step by step from the beginning.",
-    what: "Claude read the reference visualization and its 61-prompt build log, then laid out a 6-step plan: data → basic graph → features → usability → bug fixes → publish.",
-    why: "Set the goal: the grade is about steering the AI toward an intuitive design, so the prompt log itself is the evidence." },
-  { cat: "data", prompt: "[Pasted the submission requirements] 이거 최종적으로 제출해야해. DDF 주제 그대로 만들래",
-    tr: "This is what I have to submit. I'll keep the DDF topic.",
+  { cat: "data", prompt: "Build an interactive network of the funders DDF has partnered with on multi-funder grant programs.",
+    tr: "Summary of my starting request",
     what: "Researched 13 DDF multi-funder programs (89 funders) with sources into data.json. Built v1: force-directed network with funders as dots sized by endowment and colored by DDF program, lines for shared programs, program and year filters, hover tooltips, and click for details.",
     why: "A working baseline to test with, using DDF's official program names so the filters match how people already think about the foundation." },
   { cat: "ux", prompt: "The labels overlap and are hard to read. Only show labels for funders in 2+ programs, and show the rest on hover.",
@@ -119,25 +114,17 @@ const PROMPTS = [
   { cat: "ux", prompt: "when I click a dot, too many characters are showing up, so that it is not readable. Could you fix the problem?",
     what: "After a click, only the selected funder (larger, bold) and its key partners are labeled, and non-partners are hidden. Partners of hubs with more than 12 connections are labeled only if they're in 2+ programs. Clicking DDF went from 89 labels to 12.",
     why: "The “who is connected to whom” view stays readable for big hubs and small funders alike." },
-  { cat: "plan", prompt: "ㅇㅇ 이제 뭐 해야돼 그러면?",
-    tr: "OK, so what should I do now?",
-    what: "Claude listed the remaining steps: more usability passes, data verification, this page, and GitHub publishing plus the AI statement.",
-    why: "—" },
   { cat: "ux", prompt: "Check how this works on a phone. Hover doesn't exist there, so fix the hint text and make dots easy to tap.",
     what: "Tested at 375×812 and found 4 problems: mouse-only hint text, 7px dots, ~7px labels, and details opening off-screen. Fixes: touch screens see “Tap a dot · Pinch to zoom · Drag to pan”; a tap picks the nearest dot within 24px; labels never go below 10px; details open as a bottom sheet with ×; buttons are 44px; names at the edges are no longer cut off.",
     why: "Matches the gestures phone users actually have and meets the ~44px touch-target guideline." },
   { cat: "feat", prompt: "Add a Play button that animates the year slider so users can watch the network grow over time.",
     what: "▶ Play / ❚❚ Pause steps through each year a program started (skipping empty years). A large year and the names of the programs that started that year appear in the corner. New funders grow in from zero. Dragging the slider stops playback, and the view re-fits at the end.",
     why: "Turns a two-handle slider into a story anyone can watch, and “+ program name” explains why new dots appear." },
-  { cat: "plan", prompt: "ㅇㅇ 이제 뭐해?",
-    tr: "OK, what's next?",
-    what: "Claude pointed to the three wrap-up steps: verify the data, build this page, and publish.",
-    why: "—" },
   { cat: "data", prompt: "The endowment numbers were estimated from memory. Verify the endowments of the 10 largest funders with sources, and flag anything you couldn't confirm.",
     what: "Checked 11 funders (the 10 largest plus DDF) against 2025 audited statements and 990-PFs: 9 confirmed, 2 approximate. Moore went from $9B to $13.0B and DDF from $2B to $2.5B. The panel now shows the year and a source link for checked figures, “≈” for approximate ones, and a yellow “estimate” tag for the rest.",
     why: "Users can tell which numbers to trust and click through to the original document." },
-  { cat: "data", prompt: "Create a page \"how-claude-built-this.html\" that lists every prompt I typed, in order, from PROMPTS.md. Show what changed and why it helps usability for each one. Link it from the main page.",
-    what: "This page: every prompt with what changed and why, a filter by type, the tools used, and how accuracy and usability were checked. It's linked from the main page header and the About panel.",
+  { cat: "data", prompt: "Create a page \"how-claude-built-this.html\" that lists the key prompts, in order. Show what changed and why it helps usability for each one. Link it from the main page.",
+    what: "This page: the key prompts with what changed and why, a filter by type, the tools used, and how accuracy and usability were checked. It's linked from the main page header and the About panel.",
     why: "Makes the design process transparent and reviewable." },
 ];
 
